@@ -1,0 +1,576 @@
+ (cd "$(git rev-parse --show-toplevel)" && git apply --3way <<'EOF' 
+diff --git a/index.html b/index.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..58644852568f9401eecf19a48f2e81f4fc244187
+--- /dev/null
++++ b/index.html
+@@ -0,0 +1,566 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
++  <meta name="theme-color" content="#121212" />
++  <title>Стриминг Тайкун</title>
++  <style>
++    /* =====================
++       Базовые стили и тема
++       ===================== */
++    :root {
++      --bg: #121212;
++      --panel: rgba(30, 25, 45, 0.88);
++      --panel-strong: rgba(44, 35, 69, 0.96);
++      --pink: #ff007f;
++      --purple: #7000ff;
++      --cyan: #20f7ff;
++      --text: #ffffff;
++      --muted: #b9aecf;
++      --disabled: #5f5b68;
++      --success: #32ff9d;
++      --danger: #ff5470;
++      --shadow-pink: 0 0 18px rgba(255, 0, 127, 0.65);
++      --shadow-purple: 0 0 22px rgba(112, 0, 255, 0.7);
++      --safe-bottom: env(safe-area-inset-bottom, 0px);
++      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++    }
++
++    * {
++      box-sizing: border-box;
++      -webkit-tap-highlight-color: transparent;
++      user-select: none;
++      -webkit-user-select: none;
++    }
++
++    html, body {
++      width: 100%;
++      min-height: 100%;
++      margin: 0;
++      overflow: hidden;
++      background: var(--bg);
++      color: var(--text);
++      touch-action: manipulation;
++    }
++
++    body {
++      min-height: 100dvh;
++      background:
++        radial-gradient(circle at 20% 10%, rgba(255, 0, 127, 0.22), transparent 28%),
++        radial-gradient(circle at 80% 20%, rgba(112, 0, 255, 0.25), transparent 30%),
++        linear-gradient(160deg, #0b0b10 0%, #17111f 52%, #101018 100%);
++    }
++
++    button {
++      border: 0;
++      color: inherit;
++      font: inherit;
++      cursor: pointer;
++      touch-action: manipulation;
++    }
++
++    .game {
++      display: grid;
++      grid-template-rows: auto 1fr minmax(230px, 38dvh);
++      gap: 12px;
++      width: min(100%, 760px);
++      height: 100dvh;
++      margin: 0 auto;
++      padding: 12px 12px calc(12px + var(--safe-bottom));
++    }
++
++    /* =====================
++       Верхняя панель
++       ===================== */
++    .top-panel {
++      display: grid;
++      grid-template-columns: 1fr 1fr;
++      gap: 10px;
++    }
++
++    .stat-card, .prestige-card {
++      position: relative;
++      overflow: hidden;
++      min-height: 74px;
++      padding: 12px;
++      border: 1px solid rgba(255, 255, 255, 0.12);
++      border-radius: 18px;
++      background: var(--panel);
++      box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.035), 0 12px 35px rgba(0, 0, 0, 0.35);
++    }
++
++    .stat-label {
++      color: var(--muted);
++      font-size: 0.78rem;
++      letter-spacing: 0.04em;
++      text-transform: uppercase;
++    }
++
++    .stat-value {
++      margin-top: 5px;
++      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
++      font-size: clamp(1.16rem, 5vw, 2rem);
++      font-weight: 900;
++      line-height: 1;
++      text-shadow: var(--shadow-pink);
++      font-variant-numeric: tabular-nums;
++    }
++
++    .prestige-card {
++      grid-column: 1 / -1;
++      display: grid;
++      grid-template-columns: 1fr auto;
++      align-items: center;
++      gap: 10px;
++      min-height: 68px;
++    }
++
++    .prestige-button, .ad-button {
++      padding: 10px 12px;
++      border-radius: 14px;
++      background: linear-gradient(135deg, var(--pink), var(--purple));
++      box-shadow: var(--shadow-purple);
++      font-weight: 800;
++      white-space: nowrap;
++    }
++
++    .prestige-button:disabled, .ad-button:disabled, .buy-button:disabled {
++      background: #3d3945;
++      color: #96909f;
++      box-shadow: none;
++      cursor: not-allowed;
++    }
++
++    /* =====================
++       Центральная зона клика
++       ===================== */
++    .stage {
++      position: relative;
++      display: flex;
++      flex-direction: column;
++      align-items: center;
++      justify-content: center;
++      min-height: 0;
++      padding: 8px 0;
++    }
++
++    .bonus-pill {
++      min-height: 30px;
++      margin-bottom: 10px;
++      padding: 7px 12px;
++      border: 1px solid rgba(32, 247, 255, 0.35);
++      border-radius: 999px;
++      background: rgba(32, 247, 255, 0.08);
++      color: var(--cyan);
++      font-size: 0.88rem;
++      font-weight: 800;
++      text-align: center;
++      opacity: 0;
++      transition: opacity 0.2s ease;
++    }
++
++    .bonus-pill.active { opacity: 1; }
++
++    .click-button {
++      position: relative;
++      width: min(74vw, 310px);
++      aspect-ratio: 1;
++      border-radius: 50%;
++      background:
++        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.34), transparent 18%),
++        linear-gradient(145deg, var(--pink), var(--purple));
++      box-shadow: var(--shadow-pink), var(--shadow-purple), inset 0 -16px 28px rgba(0, 0, 0, 0.28);
++      font-size: clamp(1.35rem, 7vw, 2.2rem);
++      font-weight: 950;
++      text-transform: uppercase;
++      letter-spacing: 0.03em;
++      animation: pulse 1.7s ease-in-out infinite;
++    }
++
++    .click-button:active { transform: scale(0.96); }
++
++    .click-icon {
++      display: block;
++      margin-bottom: 8px;
++      font-size: 2.3em;
++      line-height: 1;
++    }
++
++    @keyframes pulse {
++      0%, 100% { filter: brightness(1); box-shadow: var(--shadow-pink), var(--shadow-purple); }
++      50% { filter: brightness(1.16); box-shadow: 0 0 32px rgba(255,0,127,.85), 0 0 42px rgba(112,0,255,.9); }
++    }
++
++    .floating-text {
++      position: absolute;
++      z-index: 5;
++      pointer-events: none;
++      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
++      font-weight: 950;
++      color: #fff;
++      text-shadow: 0 0 10px var(--pink), 0 2px 0 #000;
++      animation: floatUp 900ms ease-out forwards;
++    }
++
++    @keyframes floatUp {
++      from { opacity: 1; transform: translate(-50%, 0) scale(1); }
++      to { opacity: 0; transform: translate(-50%, -86px) scale(1.18); }
++    }
++
++    /* =====================
++       Магазин улучшений
++       ===================== */
++    .shop {
++      min-height: 0;
++      padding: 12px;
++      border: 1px solid rgba(255, 255, 255, 0.12);
++      border-radius: 22px;
++      background: rgba(12, 10, 18, 0.78);
++      box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.32);
++    }
++
++    .shop-header {
++      display: flex;
++      align-items: center;
++      justify-content: space-between;
++      gap: 10px;
++      margin-bottom: 10px;
++    }
++
++    .shop-title {
++      margin: 0;
++      font-size: 1rem;
++      letter-spacing: 0.03em;
++    }
++
++    .ad-button {
++      padding: 8px 10px;
++      font-size: 0.86rem;
++    }
++
++    .upgrades {
++      display: grid;
++      gap: 10px;
++      max-height: calc(100% - 42px);
++      overflow-y: auto;
++      padding-right: 2px;
++      overscroll-behavior: contain;
++    }
++
++    .upgrade-card {
++      display: grid;
++      grid-template-columns: auto 1fr auto;
++      align-items: center;
++      gap: 10px;
++      padding: 11px;
++      border: 1px solid rgba(255, 255, 255, 0.1);
++      border-radius: 17px;
++      background: var(--panel-strong);
++    }
++
++    .upgrade-icon {
++      display: grid;
++      place-items: center;
++      width: 42px;
++      height: 42px;
++      border-radius: 13px;
++      background: rgba(255, 0, 127, 0.14);
++      font-size: 1.55rem;
++    }
++
++    .upgrade-name { font-weight: 850; }
++    .upgrade-meta { margin-top: 3px; color: var(--muted); font-size: 0.82rem; }
++    .price { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 850; }
++
++    .buy-button {
++      min-width: 88px;
++      padding: 10px 11px;
++      border-radius: 13px;
++      background: linear-gradient(135deg, #251aff, var(--pink));
++      box-shadow: 0 0 14px rgba(255, 0, 127, 0.38);
++      font-weight: 900;
++    }
++
++    @media (min-width: 680px) {
++      .game { grid-template-rows: auto 1fr minmax(260px, 34dvh); padding: 18px; }
++      .top-panel { grid-template-columns: 1fr 1fr 1.35fr; }
++      .prestige-card { grid-column: auto; }
++      .upgrades { grid-template-columns: 1fr 1fr; }
++    }
++  </style>
++</head>
++<body>
++  <main class="game" aria-label="Стриминг Тайкун">
++    <section class="top-panel" aria-label="Статистика">
++      <div class="stat-card">
++        <div class="stat-label">Просмотры</div>
++        <div id="views" class="stat-value">0</div>
++      </div>
++      <div class="stat-card">
++        <div class="stat-label">Просмотры/сек</div>
++        <div id="viewsPerSecond" class="stat-value">0</div>
++      </div>
++      <div class="prestige-card">
++        <div>
++          <div class="stat-label">Хайп: <span id="hype">0</span> · бонус <span id="hypeBonus">0%</span></div>
++          <div class="upgrade-meta">Репортаж с 100 000 просмотров: +<span id="prestigeGain">0</span> хайп</div>
++        </div>
++        <button id="prestigeButton" class="prestige-button" type="button" disabled>Сделать репортаж</button>
++      </div>
++    </section>
++
++    <section class="stage" aria-label="Основное действие">
++      <div id="bonusPill" class="bonus-pill">x2 доход: <span id="bonusTimer">0</span>с</div>
++      <button id="clickButton" class="click-button" type="button" aria-label="Снять видео">
++        <span class="click-icon">🎥</span>
++        Снять видео
++      </button>
++    </section>
++
++    <section class="shop" aria-label="Магазин улучшений">
++      <div class="shop-header">
++        <h2 class="shop-title">Магазин студии</h2>
++        <button id="adButton" class="ad-button" type="button">🎁 x2 на 60с</button>
++      </div>
++      <div id="upgrades" class="upgrades"></div>
++    </section>
++  </main>
++
++  <script src="https://yandex.ru/games/sdk/v2"></script>
++  <script>
++    'use strict';
++
++    /* =====================
++       Инициализация Yandex Games SDK
++       ===================== */
++    const yandexSdkReady = window.YaGames
++      ? YaGames.init().then(ysdk => { window.ysdk = ysdk; return ysdk; }).catch(() => { window.ysdk = null; return null; })
++      : Promise.resolve(null);
++
++    const STORAGE_KEY = 'streaming-tycoon-save-v1';
++    const PRESTIGE_THRESHOLD = 100000;
++
++    const upgradesConfig = [
++      { id: 'led', icon: '🌈', name: 'Светодиодная лента', baseCost: 50, income: 1 },
++      { id: 'mic', icon: '🎙️', name: 'Микрофон', baseCost: 250, income: 5 },
++      { id: 'editor', icon: '💻', name: 'Монтажер', baseCost: 1200, income: 22 },
++      { id: 'ad', icon: '📢', name: 'Рекламная интеграция', baseCost: 6000, income: 100 }
++    ];
++
++    const state = {
++      views: 0,
++      hype: 0,
++      upgrades: Object.fromEntries(upgradesConfig.map(item => [item.id, 0])),
++      bonusUntil: 0,
++      lastSavedAt: Date.now()
++    };
++
++    const els = {
++      views: document.getElementById('views'),
++      viewsPerSecond: document.getElementById('viewsPerSecond'),
++      hype: document.getElementById('hype'),
++      hypeBonus: document.getElementById('hypeBonus'),
++      prestigeGain: document.getElementById('prestigeGain'),
++      prestigeButton: document.getElementById('prestigeButton'),
++      clickButton: document.getElementById('clickButton'),
++      upgrades: document.getElementById('upgrades'),
++      adButton: document.getElementById('adButton'),
++      bonusPill: document.getElementById('bonusPill'),
++      bonusTimer: document.getElementById('bonusTimer')
++    };
++
++    function formatNumber(value) {
++      if (value < 1000) return Math.floor(value).toString();
++      const units = ['', 'K', 'M', 'B', 'T', 'Qa'];
++      let index = 0;
++      let num = value;
++      while (num >= 1000 && index < units.length - 1) { num /= 1000; index++; }
++      return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)}${units[index]}`;
++    }
++
++    function getMultiplier() {
++      const hypeMultiplier = 1 + state.hype * 0.1;
++      const adMultiplier = Date.now() < state.bonusUntil ? 2 : 1;
++      return hypeMultiplier * adMultiplier;
++    }
++
++    function getBasePassiveIncome() {
++      return upgradesConfig.reduce((sum, item) => sum + state.upgrades[item.id] * item.income, 0);
++    }
++
++    function getPassiveIncome() { return getBasePassiveIncome() * getMultiplier(); }
++    function getClickIncome() { return Math.max(1, 1 + getBasePassiveIncome() * 0.05) * getMultiplier(); }
++    function getCost(item) { return Math.floor(item.baseCost * Math.pow(1.15, state.upgrades[item.id])); }
++    function getPrestigeGain() { return Math.floor(Math.sqrt(state.views / PRESTIGE_THRESHOLD)); }
++
++    function renderUpgrades() {
++      els.upgrades.innerHTML = upgradesConfig.map(item => {
++        const level = state.upgrades[item.id];
++        const cost = getCost(item);
++        return `
++          <article class="upgrade-card">
++            <div class="upgrade-icon">${item.icon}</div>
++            <div>
++              <div class="upgrade-name">${item.name}</div>
++              <div class="upgrade-meta">Ур. ${level} · +${formatNumber(item.income)} / сек</div>
++              <div class="upgrade-meta">Цена: <span class="price">${formatNumber(cost)}</span></div>
++            </div>
++            <button class="buy-button" type="button" data-upgrade="${item.id}" ${state.views < cost ? 'disabled' : ''}>Купить</button>
++          </article>`;
++      }).join('');
++    }
++
++    function render() {
++      const prestigeGain = getPrestigeGain();
++      const bonusLeft = Math.max(0, Math.ceil((state.bonusUntil - Date.now()) / 1000));
++      els.views.textContent = formatNumber(state.views);
++      els.viewsPerSecond.textContent = formatNumber(getPassiveIncome());
++      els.hype.textContent = formatNumber(state.hype);
++      els.hypeBonus.textContent = `${Math.round(state.hype * 10)}%`;
++      els.prestigeGain.textContent = formatNumber(prestigeGain);
++      els.prestigeButton.disabled = prestigeGain <= 0;
++      els.bonusPill.classList.toggle('active', bonusLeft > 0);
++      els.bonusTimer.textContent = bonusLeft;
++      renderUpgrades();
++    }
++
++    function addFloatingText(amount, x, y) {
++      const text = document.createElement('div');
++      text.className = 'floating-text';
++      text.textContent = `+${formatNumber(amount)}`;
++      text.style.left = `${x}px`;
++      text.style.top = `${y}px`;
++      document.body.appendChild(text);
++      text.addEventListener('animationend', () => text.remove(), { once: true });
++    }
++
++    let lastTouchAt = 0;
++    function earnFromClick(event) {
++      if (event.type === 'touchstart') lastTouchAt = Date.now();
++      if (event.type === 'mousedown' && Date.now() - lastTouchAt < 500) return;
++      event.preventDefault();
++      const amount = getClickIncome();
++      state.views += amount;
++      const point = event.touches ? event.touches[0] : event;
++      addFloatingText(amount, point.clientX, point.clientY - 18);
++      render();
++    }
++
++    function buyUpgrade(id) {
++      const item = upgradesConfig.find(upgrade => upgrade.id === id);
++      if (!item) return;
++      const cost = getCost(item);
++      if (state.views < cost) return;
++      state.views -= cost;
++      state.upgrades[id]++;
++      render();
++      saveGame();
++    }
++
++    function doPrestige() {
++      const gain = getPrestigeGain();
++      if (gain <= 0) return;
++      state.views = 0;
++      state.hype += gain;
++      state.upgrades = Object.fromEntries(upgradesConfig.map(item => [item.id, 0]));
++      // Вызывать эту функцию каждые 3 минуты или при покупке престижа
++      showInterstitialAd();
++      render();
++      saveGame();
++    }
++
++    async function saveGame() {
++      const payload = { ...state, savedAt: Date.now() };
++      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
++      await yandexSdkReady;
++      if (window.ysdk) {
++        try {
++          const player = await window.ysdk.getPlayer();
++          await player.setData(payload, true);
++        } catch (error) { console.warn('Не удалось сохранить в Yandex SDK:', error); }
++      }
++    }
++
++    async function loadGame() {
++      let data = null;
++      await yandexSdkReady;
++      if (window.ysdk) {
++        try {
++          const player = await window.ysdk.getPlayer();
++          data = await player.getData();
++        } catch (error) { console.warn('Не удалось загрузить из Yandex SDK:', error); }
++      }
++      if (!data || !Object.keys(data).length) {
++        try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { data = null; }
++      }
++      if (data) {
++        state.views = Number(data.views) || 0;
++        state.hype = Number(data.hype) || 0;
++        state.bonusUntil = Number(data.bonusUntil) || 0;
++        state.upgrades = { ...state.upgrades, ...(data.upgrades || {}) };
++      }
++      render();
++    }
++
++    function showRewardedAd() {
++      if (!window.ysdk) {
++        state.bonusUntil = Date.now() + 60000;
++        render();
++        saveGame();
++        return;
++      }
++      window.ysdk.adv.showRewardedVideo({
++        callbacks: {
++          opened: () => {},
++          closed: () => {},
++          error: error => console.warn('Rewarded ad error:', error),
++          rewarded: () => {
++            const rewarded = true;
++            if (rewarded) {
++              state.bonusUntil = Date.now() + 60000;
++              render();
++              saveGame();
++            }
++          }
++        }
++      });
++    }
++
++    function showInterstitialAd() {
++      if (!window.ysdk) return;
++      window.ysdk.adv.showFullscreenAdv({
++        callbacks: {
++          close: () => {},
++          error: error => console.warn('Interstitial ad error:', error)
++        }
++      });
++    }
++
++    let lastTick = performance.now();
++    function gameLoop(now) {
++      const deltaSeconds = Math.min((now - lastTick) / 1000, 1);
++      lastTick = now;
++      state.views += getPassiveIncome() * deltaSeconds;
++      if (now - state.lastSavedAt > 10000) {
++        state.lastSavedAt = now;
++        saveGame();
++      }
++      render();
++      requestAnimationFrame(gameLoop);
++    }
++
++    els.clickButton.addEventListener('touchstart', earnFromClick, { passive: false });
++    els.clickButton.addEventListener('mousedown', earnFromClick);
++    els.upgrades.addEventListener('click', event => {
++      const button = event.target.closest('[data-upgrade]');
++      if (button) buyUpgrade(button.dataset.upgrade);
++    });
++    els.prestigeButton.addEventListener('click', doPrestige);
++    els.adButton.addEventListener('click', showRewardedAd);
++    document.addEventListener('gesturestart', event => event.preventDefault());
++
++    loadGame().then(() => requestAnimationFrame(gameLoop));
++  </script>
++</body>
++</html>
+ 
+EOF
+)
